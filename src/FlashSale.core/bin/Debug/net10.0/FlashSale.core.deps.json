@@ -1,0 +1,23 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v10.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v10.0": {
+      "FlashSale.core/1.0.0": {
+        "runtime": {
+          "FlashSale.core.dll": {}
+        }
+      }
+    }
+  },
+  "libraries": {
+    "FlashSale.core/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}

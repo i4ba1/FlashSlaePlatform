@@ -1,0 +1,230 @@
+{
+	"info": {
+		"name": "Flash Sale Platform API",
+		"description": "API collection for the Flash Sale Platform — manage events, ticket types, reservations, and orders.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:7071/api",
+			"type": "string"
+		},
+		{
+			"key": "eventId",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "ticketTypeId",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "orderId",
+			"value": "",
+			"type": "string"
+		}
+	],
+	"item": [
+		{
+			"name": "Events",
+			"item": [
+				{
+					"name": "Create Event",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"if (pm.response.code === 201) {",
+									"    var json = pm.response.json();",
+									"    pm.collectionVariables.set('eventId', json.id);",
+									"    if (json.ticketTypes && json.ticketTypes.length > 0) {",
+									"        pm.collectionVariables.set('ticketTypeId', json.ticketTypes[0].id);",
+									"    }",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Summer Music Festival 2026\",\n  \"description\": \"A 3-day outdoor music festival featuring top artists.\",\n  \"venue\": \"Central Park Arena\",\n  \"eventDate\": \"2026-07-15T18:00:00Z\",\n  \"ticketTypes\": [\n    {\n      \"name\": \"General Admission\",\n      \"price\": 49.99,\n      \"totalQuantity\": 500,\n      \"saleStartsAt\": \"2026-03-01T00:00:00Z\",\n      \"saleEndsAt\": \"2026-07-14T23:59:59Z\"\n    },\n    {\n      \"name\": \"VIP Pass\",\n      \"price\": 149.99,\n      \"totalQuantity\": 100,\n      \"saleStartsAt\": \"2026-03-01T00:00:00Z\",\n      \"saleEndsAt\": \"2026-07-10T23:59:59Z\"\n    }\n  ]\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/events",
+							"host": ["{{baseUrl}}"],
+							"path": ["events"]
+						},
+						"description": "Creates a new event with one or more ticket types. The event starts in Draft status."
+					}
+				},
+				{
+					"name": "Get All Events",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/events",
+							"host": ["{{baseUrl}}"],
+							"path": ["events"]
+						},
+						"description": "Returns a list of all events with their ticket types."
+					}
+				},
+				{
+					"name": "Get Event by ID",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/events/{{eventId}}",
+							"host": ["{{baseUrl}}"],
+							"path": ["events", "{{eventId}}"]
+						},
+						"description": "Returns a single event by ID. Run 'Create Event' first to populate the eventId variable."
+					}
+				},
+				{
+					"name": "Update Event",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Summer Music Festival 2026 — Updated\",\n  \"description\": \"A 3-day outdoor music festival featuring top artists. Now with fireworks!\",\n  \"venue\": \"Central Park Arena — Main Stage\",\n  \"eventDate\": \"2026-07-16T18:00:00Z\",\n  \"status\": 1\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/events/{{eventId}}",
+							"host": ["{{baseUrl}}"],
+							"path": ["events", "{{eventId}}"]
+						},
+						"description": "Updates an existing event. Status values: 0=Draft, 1=Published, 2=Cancelled, 3=Completed."
+					}
+				},
+				{
+					"name": "Delete Event",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/events/{{eventId}}",
+							"host": ["{{baseUrl}}"],
+							"path": ["events", "{{eventId}}"]
+						},
+						"description": "Deletes an event by ID. Returns 204 No Content on success."
+					}
+				}
+			],
+			"description": "CRUD operations for flash sale events."
+		},
+		{
+			"name": "Tickets",
+			"item": [
+				{
+					"name": "Reserve Tickets",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"if (pm.response.code === 201) {",
+									"    var json = pm.response.json();",
+									"    pm.collectionVariables.set('orderId', json.id);",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"ticketTypeId\": \"{{ticketTypeId}}\",\n  \"customerEmail\": \"john.doe@example.com\",\n  \"quantity\": 2\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/tickets/reserve",
+							"host": ["{{baseUrl}}"],
+							"path": ["tickets", "reserve"]
+						},
+						"description": "Reserves tickets for a ticket type. Creates a pending order and queues it for async payment processing. Uses optimistic concurrency with up to 3 retries. Run 'Create Event' first to populate ticketTypeId."
+					}
+				}
+			],
+			"description": "Ticket reservation operations."
+		},
+		{
+			"name": "Orders",
+			"item": [
+				{
+					"name": "Get Order by ID",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/orders/{{orderId}}",
+							"host": ["{{baseUrl}}"],
+							"path": ["orders", "{{orderId}}"]
+						},
+						"description": "Returns order details including processing status. Run 'Reserve Tickets' first to populate the orderId variable. Status values: 0=Pending, 1=Processing, 2=Confirmed, 3=Failed, 4=Cancelled."
+					}
+				}
+			],
+			"description": "Order lookup operations."
+		},
+		{
+			"name": "Swagger",
+			"item": [
+				{
+					"name": "OpenAPI Spec (JSON)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/swagger.json",
+							"host": ["{{baseUrl}}"],
+							"path": ["swagger.json"]
+						},
+						"description": "Returns the OpenAPI v3 specification in JSON format."
+					}
+				},
+				{
+					"name": "Swagger UI (open in browser)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/swagger/ui",
+							"host": ["{{baseUrl}}"],
+							"path": ["swagger", "ui"]
+						},
+						"description": "Opens the Swagger UI. Best viewed in a browser at http://localhost:7071/api/swagger/ui"
+					}
+				}
+			],
+			"description": "OpenAPI / Swagger documentation endpoints."
+		}
+	]
+}

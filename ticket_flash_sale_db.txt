@@ -1,0 +1,78 @@
+CREATE DATABASE FlashSaleDb;
+GO
+
+USE FlashSaleDb;
+GO
+
+-- 1. Events Table
+CREATE TABLE FlashSaleEvents (
+    Id UNIQUEIDENTIFIER PRIMARY KEY DEFAULT NEWID(),
+    Name NVARCHAR(200) NOT NULL,
+    Description NVARCHAR(MAX),
+    StartTimeUTC DATETIME2 NOT NULL,
+    EndTimeUTC DATETIME2 NOT NULL,
+    CreatedAt DATETIME2 DEFAULT GETUTCDATE(),
+    IsActive BIT DEFAULT 1
+);
+
+-- 2. Inventory Items Table
+-- Note: We separate 'Total' vs 'Available' to handle reservations.
+CREATE TABLE InventoryItems (
+    Id UNIQUEIDENTIFIER PRIMARY KEY DEFAULT NEWID(),
+    EventId UNIQUEIDENTIFIER NOT NULL FOREIGN KEY REFERENCES FlashSaleEvents(Id),
+    Name NVARCHAR(200) NOT NULL,
+    Description NVARCHAR(MAX),
+    Price DECIMAL(18, 2) NOT NULL,
+    TotalStock INT NOT NULL,
+    AvailableStock INT NOT NULL, -- Decrements when sold
+    ReservedStock INT NOT NULL DEFAULT 0, -- Increments when user is paying (optional intermediate state)
+    
+    -- CONCURRENCY TOKEN: Prevents two updates from happening at the exact same time
+    RowVersion ROWVERSION NOT NULL, 
+    
+    INDEX IX_EventId (EventId)
+);
+
+-- 3. Orders Table
+-- Status: 0=Pending, 1=Paid, 2=Failed, 3=Cancelled
+CREATE TABLE Orders (
+    Id UNIQUEIDENTIFIER PRIMARY KEY DEFAULT NEWID(),
+    ItemId UNIQUEIDENTIFIER NOT NULL FOREIGN KEY REFERENCES InventoryItems(Id),
+    UserId NVARCHAR(450) NOT NULL, -- Matches Azure AD / Identity ID
+    Quantity INT NOT NULL DEFAULT 1,
+    TotalPrice DECIMAL(18, 2) NOT NULL,
+    Status INT NOT NULL DEFAULT 0, 
+    CreatedAt DATETIME2 DEFAULT GETUTCDATE(),
+    PaidAt DATETIME2 NULL,
+    
+    INDEX IX_ItemId (ItemId),
+    INDEX IX_UserId (UserId)
+);
+
+-- 4. Stored Procedure for Stock Reservation (Atomic Operation)
+-- This helps avoid "Lost Update" problems in high concurrency
+CREATE PROCEDURE ReserveStock
+    @ItemId UNIQUEIDENTIFIER,
+    @Quantity INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    
+    DECLARE @Available INT;
+    SELECT @Available = AvailableStock FROM InventoryItems WHERE Id = @ItemId;
+    
+    IF @Available >= @Quantity
+    BEGIN
+        UPDATE InventoryItems
+        SET AvailableStock = AvailableStock - @Quantity,
+            ReservedStock = ReservedStock + @Quantity
+        WHERE Id = @ItemId;
+        
+        SELECT 1 AS Success; -- Return Success
+    END
+    ELSE
+    BEGIN
+        SELECT 0 AS Success; -- Return Failure (Out of Stock)
+    END
+END
+GO

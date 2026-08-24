@@ -11,6 +11,7 @@ A serverless, high-concurrency flash sale ticketing backend built with **.NET 10
 - [Domain Model](#domain-model)
 - [API Reference](#api-reference)
 - [Concurrency & Order Lifecycle](#concurrency--order-lifecycle)
+- [Seed Data](#seed-data)
 - [Getting Started](#getting-started)
   - [Prerequisites](#prerequisites)
   - [1. Start Azurite (Storage Emulator)](#1-start-azurite-storage-emulator)
@@ -19,6 +20,7 @@ A serverless, high-concurrency flash sale ticketing backend built with **.NET 10
 - [Usage Examples](#usage-examples)
 - [Testing with Postman](#testing-with-postman)
 - [Configuration](#configuration)
+- [Deployment to Azure](#deployment-to-azure)
 - [Troubleshooting](#troubleshooting)
 - [Project Structure](#project-structure)
 - [Roadmap](#roadmap)
@@ -195,6 +197,18 @@ Pending ──► Processing ──► Confirmed   (payment success, ~90%)
 3. Payment is simulated (90% success rate — see `OrderProcessorFunction.SimulatePayment`).
 4. On success the order becomes `Confirmed`; on failure it becomes `Failed` **and** the reserved quantity is added back to `AvailableQuantity`.
 
+## Seed Data
+
+On first startup the app applies migrations and, if the `Events` table is empty, inserts default data **once** (idempotent — re-runs are skipped):
+
+| Event | Ticket Type | TicketTypeId | Price | Stock |
+|---|---|---|---|---|
+| Summer Music Festival 2026 | General Admission | `22222222-2222-2222-2222-222222222222` | 49.99 | 500 |
+| Summer Music Festival 2026 | VIP Pass | `33333333-3333-3333-3333-333333333333` | 149.99 | 100 |
+| Tech Conference 2026 | Standard Pass | `55555555-5555-5555-5555-555555555555` | 99.99 | 250 |
+
+Seed ticket types use a sale window of `now - 1 day → now + 1 year`, so they are reservable immediately. Full request/response documentation is in [API-DOCUMENTATION.md](API-DOCUMENTATION.md).
+
 ## Getting Started
 
 > A more detailed walkthrough (including JetBrains Rider setup) is available in [SETUP-GUIDE.md](SETUP-GUIDE.md).
@@ -353,6 +367,36 @@ All local settings live in `src/FlashSale.Api/local.settings.json`:
 
 Queue behavior is tuned in `src/FlashSale.Api/host.json` (polling interval 2s, batch size 16, max dequeue count 5, visibility timeout 30s).
 
+## Deployment to Azure
+
+The app runs as-is on Azure with three services: **Azure Functions** (Premium plan recommended), **Azure Storage** (host storage + `order-processing` queue), and **Azure SQL Database** (replacing LocalDB). Application Insights is recommended for monitoring.
+
+| Local | Azure service | Notes |
+|---|---|---|
+| `func start` (Functions host) | Azure Functions (Premium EP1) | Always-warm — no cold starts during flash-sale drops |
+| Azurite | Azure Storage Account | Serves both `AzureWebJobsStorage` and the `order-processing` queue |
+| `(localdb)\MSSQLLocalDB` | Azure SQL Database | Same `rowversion` optimistic concurrency + retry behavior |
+| `host.json` sampling config | Application Insights | Request/dependency/queue telemetry |
+
+**Quick start** (full walkthrough in [AZURE-DEPLOYMENT.md](AZURE-DEPLOYMENT.md)):
+
+1. Create a resource group, Storage Account, SQL Database, and a Premium Function App.
+2. Set the Function App's application settings `AzureWebJobsStorage` (storage connection string) and `SqlConnectionString` (Azure SQL connection string).
+3. Apply the EF Core migration to Azure SQL via an idempotent script:
+   ```bash
+   dotnet ef migrations script --idempotent \
+     -p src/FlashSale.Infrastructure -s src/FlashSale.Api -o migration.sql
+   ```
+4. Publish:
+   ```bash
+   cd src/FlashSale.Api
+   func azure functionapp publish <FUNCTION_APP_NAME> --dotnet
+   ```
+
+The `order-processing` queue is created automatically by `AzureQueueService` (`CreateIfNotExistsAsync`), so no manual queue provisioning is required.
+
+> **Why Premium over Consumption:** a flash sale can't tolerate Consumption's scale-from-zero cold starts when thousands of buyers hit `/tickets/reserve` simultaneously. Premium keeps at least one instance warm and supports VNet integration. Consumption is fine for low-traffic demos.
+
 ## Troubleshooting
 
 | Issue | Solution |
@@ -372,6 +416,8 @@ FlashSalePlatform/
 ├── FlashSalePlatform.slnx                 # Solution file (XML format)
 ├── FlashSalePlatform.postman_collection.json
 ├── SETUP-GUIDE.md                         # Detailed setup & Rider guide
+├── AZURE-DEPLOYMENT.md                    # Azure deployment guide (CLI, migrations, CI/CD)
+├── API-DOCUMENTATION.md                   # Full API reference with sample request/response JSON
 ├── ticket_flash_sale_db.txt               # Original DB design reference (SQL draft)
 ├── LICENSE                                # MIT
 └── src/
@@ -410,7 +456,8 @@ Ideas for future enhancements:
 - [ ] Rate limiting / throttling per client for the reserve endpoint
 - [ ] Redis cache for hot ticket-type reads during sale peaks
 - [ ] Unit & integration test suite
-- [ ] CI/CD pipeline (GitHub Actions) and deployment to Azure
+- [x] Deployment to Azure (see [AZURE-DEPLOYMENT.md](AZURE-DEPLOYMENT.md))
+- [ ] CI/CD pipeline (GitHub Actions) — reference workflow included in the deployment guide
 - [ ] Application Insights dashboards & alerts
 
 ## License

@@ -6,6 +6,7 @@ using FlashSale.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 var host = new HostBuilder()
     .ConfigureFunctionsWorkerDefaults()
@@ -23,5 +24,7 @@ var host = new HostBuilder()
         services.AddScoped<IQueueService, AzureQueueService>();
     })
     .Build();
+
+await DbInitializer.SeedAsync(host.Services);
 
 host.Run();

@@ -71,6 +71,25 @@
 				},
 				{
 					"name": "Get All Events",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    var json = pm.response.json();",
+									"    if (json && json.length > 0) {",
+									"        pm.collectionVariables.set('eventId', json[0].id);",
+									"        if (json[0].ticketTypes && json[0].ticketTypes.length > 0) {",
+									"            pm.collectionVariables.set('ticketTypeId', json[0].ticketTypes[0].id);",
+									"        }",
+									"    }",
+									"}"
+								]
+							}
+						}
+					],
 					"request": {
 						"method": "GET",
 						"header": [],
@@ -79,7 +98,7 @@
 							"host": ["{{baseUrl}}"],
 							"path": ["events"]
 						},
-						"description": "Returns a list of all events with their ticket types."
+						"description": "Returns a list of all events with their ticket types. Captures the first event's id and ticketTypeId into collection variables, so you can go straight to 'Reserve Tickets' using the seeded data."
 					}
 				},
 				{

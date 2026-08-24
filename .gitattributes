@@ -1,0 +1,5 @@
+* text=auto
+
+# Command Code internal state files are managed with LF line endings.
+# Keep them LF in both the index and working tree to avoid CRLF churn.
+.commandcode/** text eol=lf

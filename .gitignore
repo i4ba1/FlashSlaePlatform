@@ -1,4 +1,5 @@
 .claude
+.commandcode/
 .vs
 .idea
 ## A streamlined .gitignore for modern .NET projects
